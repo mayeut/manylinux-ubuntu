@@ -36,7 +36,9 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked --mount=type=cache,t
 #!/bin/bash
 set -euxo pipefail
 
-add-apt-repository ppa:git-core/ppa
+if [ "${TARGETARCH}" != "riscv64" ]; then
+  add-apt-repository ppa:git-core/ppa
+fi
 apt-get update
 apt-get install --no-install-recommends -y git
 EOR
