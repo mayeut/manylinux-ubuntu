@@ -27,6 +27,7 @@ apt-get install --no-install-recommends -y \
     hardlink \
     libtool \
     software-properties-common \
+    unzip \
     $(if [ "${TARGETARCH}" = "amd64" ]; then echo "yasm"; fi)
 EOR
 
