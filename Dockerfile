@@ -80,7 +80,12 @@ update-ca-certificates --fresh
 VERSIONS="3.9 3.10 3.11 3.12 3.13 3.14 3.14t 3.15 3.15t"
 
 for VERSION in ${VERSIONS}; do
-  python${VERSION} -m venv --without-pip /opt/_internal/cpython-${VERSION}
+  VERSION_STR=$(python${VERSION} -V)
+  VERSION_STR=${VERSION_STR##* }
+  if [ "${VERSION: -1}" == "t" ]; then
+    VERSION_STR=${VERSION_STR}-nogil
+  fi
+  python${VERSION} -m venv --without-pip /opt/_internal/cpython-${VERSION_STR}
 done
 
 # overwrite update-system-packages
@@ -93,6 +98,7 @@ exit 0
 EOF
 
 # used by finalize.sh
+ln -s /etc/ssl/certs/ca-certificates.crt /opt/_internal/certs.pem
 export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 
 manylinux-entrypoint /opt/_internal/build_scripts/finalize.sh pp311-pypy311_pp73 pp311-pypy311_pp80 pp312-pypy312_pp80
