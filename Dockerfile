@@ -27,6 +27,7 @@ apt-get install --no-install-recommends -y \
     hardlink \
     libtool \
     software-properties-common \
+    unzip \
     $(if [ "${TARGETARCH}" = "amd64" ]; then echo "yasm"; fi)
 EOR
 
@@ -68,6 +69,9 @@ ENV PATH=/opt/clang/bin:${PATH}
 COPY manylinux/docker/manylinux-entrypoint /usr/local/bin/manylinux-entrypoint
 ENTRYPOINT ["manylinux-entrypoint"]
 
+COPY manylinux/docker/vendor /opt/_internal/vendor/
+RUN test -f /opt/_internal/vendor/certifi/cacert.pem && ln -s vendor/certifi/cacert.pem /opt/_internal/certs.pem
+
 COPY manylinux/docker/build_scripts /opt/_internal/build_scripts/
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked --mount=type=cache,target=/var/lib/apt,sharing=locked <<EOR
@@ -80,7 +84,15 @@ update-ca-certificates --fresh
 VERSIONS="3.9 3.10 3.11 3.12 3.13 3.14 3.14t 3.15 3.15t"
 
 for VERSION in ${VERSIONS}; do
-  python${VERSION} -m venv --without-pip /opt/_internal/cpython-${VERSION}
+  VERSION_STR=$(python${VERSION} -V)
+  VERSION_STR=${VERSION_STR##* }
+  if [ "${VERSION: -1}" == "t" ]; then
+    VERSION_STR=${VERSION_STR}-nogil
+  fi
+  python${VERSION} -m venv --without-pip /opt/_internal/cpython-${VERSION_STR}
+  # this is a bit hacky to workaround pip patch in finalize inside a venv
+  mkdir -p /opt/_internal/cpython-${VERSION_STR}/lib/python${VERSION}/ensurepip/_bundled
+  touch /opt/_internal/cpython-${VERSION_STR}/lib/python${VERSION}/ensurepip/__init__.py
 done
 
 # overwrite update-system-packages
@@ -93,9 +105,18 @@ exit 0
 EOF
 
 # used by finalize.sh
-export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+export SSL_CERT_FILE=/opt/_internal/certs.pem
 
 manylinux-entrypoint /opt/_internal/build_scripts/finalize.sh pp311-pypy311_pp73 pp311-pypy311_pp80 pp312-pypy312_pp80
+
+# second part of the hack around pip being patched
+for PREFIX in /opt/_internal/cpython-*; do
+  rm -rf ${PREFIX}/lib/python*/ensurepip
+  PY_VER=$(basename ${PREFIX})
+  PY_VER=${PY_VER:8}
+  PY_VER=${PY_VER%.*}
+  ${PREFIX}/bin/python -m pip install --no-index --find-links=/opt/_internal/pip-wheels/${PY_VER} --force-reinstall pip
+done
 EOR
 
 COPY manylinux/docker/tests /opt/_internal/tests/
