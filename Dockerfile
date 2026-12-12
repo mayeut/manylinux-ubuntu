@@ -109,7 +109,7 @@ EOF
 # used by finalize.sh
 export SSL_CERT_FILE=/opt/_internal/certs.pem
 
-manylinux-entrypoint /opt/_internal/build_scripts/finalize.sh pp311-pypy311_pp73 pp311-pypy311_pp80 pp312-pypy312_pp80
+manylinux-entrypoint /opt/_internal/build_scripts/finalize.sh pp311-pypy311_pp73 pp311-pypy311_pp80 pp312-pypy312_pp80 pp312-pypy312_pp81
 
 # second part of the hack around pip being patched
 for PREFIX in /opt/_internal/cpython-*; do
